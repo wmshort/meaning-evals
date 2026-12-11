@@ -15,7 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_valida
 
 from meaning_evals.errors import ConfigError
 from meaning_evals.providers import ClientSettings, ProviderName
-from meaning_evals.schema import Effort
+from meaning_evals.schema import Effort, JudgeArm
 
 
 class _Section(BaseModel):
@@ -52,10 +52,22 @@ class RequestSettings(_Section):
 
 class JudgingSettings(_Section):
     runs: int = Field(default=2, ge=1)
+    arms: tuple[JudgeArm, ...] = (JudgeArm.CLOSED, JudgeArm.OPEN)
+
+    @model_validator(mode="after")
+    def _arms_distinct(self) -> Self:
+        if len(set(self.arms)) != len(self.arms):
+            raise ValueError(f"each arm may appear once; got {[a.value for a in self.arms]}")
+        if not self.arms:
+            raise ValueError("at least one judging arm is needed")
+        return self
 
 
 class WorksheetSettings(_Section):
     seed: int
+    # The stratified share of items labelled independently by both annotators. Agreement is
+    # computed on this subset and nowhere else; the rest carry a single label.
+    overlap_fraction: float = Field(default=0.25, gt=0.0, le=1.0)
 
 
 class ScoringSettings(_Section):
@@ -71,7 +83,7 @@ class PathSettings(_Section):
 
 
 class Settings(_Section):
-    generator: ModelSettings
+    generators: tuple[ModelSettings, ...] = Field(min_length=1, max_length=4)
     judges: tuple[JudgeSettings, ...] = Field(min_length=1)
     requests: RequestSettings = RequestSettings()
     judging: JudgingSettings = JudgingSettings()
@@ -84,6 +96,27 @@ class Settings(_Section):
         names = [judge.name for judge in self.judges]
         if len(set(names)) != len(names):
             raise ValueError(f"judge names must be unique; got {names}")
+        return self
+
+    @model_validator(mode="after")
+    def _generator_models_distinct(self) -> Self:
+        models = [generator.model for generator in self.generators]
+        if len(set(models)) != len(models):
+            raise ValueError(f"generator models must be distinct; got {models}")
+        return self
+
+    @model_validator(mode="after")
+    def _a_generator_sits_outside_the_panel(self) -> Self:
+        # v1's single generator was also one of its judges, so nothing could separate a
+        # judge's skill from its familiarity with its own prose. The design requires at
+        # least one generator the panel does not contain; enforcing it here is what stops
+        # that confound returning quietly through a config edit.
+        judged = {judge.model for judge in self.judges}
+        if all(generator.model in judged for generator in self.generators):
+            raise ValueError(
+                "at least one generator must be a model no judge uses; every generator "
+                f"({sorted(g.model for g in self.generators)}) is on the judging panel"
+            )
         return self
 
 

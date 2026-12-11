@@ -30,10 +30,20 @@ from meaning_evals.jsonl import (
 )
 from meaning_evals.judge import Judge, run_judging
 from meaning_evals.logconfig import configure_logging
+from meaning_evals.overlap import describe, overlap_items
 from meaning_evals.prompts import load_prompts
 from meaning_evals.providers import ClientSettings, Provider, ProviderName, make_provider, read_keys
 from meaning_evals.report import render_report
-from meaning_evals.schema import GoldLabel, Item, JudgeResult, Passage, PassageId, Question
+from meaning_evals.schema import (
+    GoldLabel,
+    Item,
+    ItemId,
+    JudgeArm,
+    JudgeResult,
+    Passage,
+    PassageId,
+    Question,
+)
 from meaning_evals.scoring import Rater, ScoreSet, score
 from meaning_evals.worksheet import write_worksheet
 
@@ -67,16 +77,30 @@ class Context:
         return {name: self.provider_factory(name, key, client) for name, key in keys.items()}
 
 
+def _generators(ctx: Context) -> list[Generator]:
+    """One Generator per configured model, in configuration order.
+
+    Build assigns constructed items to these by passage position, and asks each of the first
+    two for one unprompted answer per passage. Every provider client is created before any
+    call, so a missing key stops the run before it has written anything.
+    """
+    settings = ctx.settings.generators
+    clients = ctx.providers({generator.provider for generator in settings})
+    prompts = load_prompts(ctx.layout.prompts_dir)
+    return [
+        Generator(
+            provider=clients[generator.provider],
+            settings=generator,
+            prompts=prompts,
+            now=ctx.now,
+        )
+        for generator in settings
+    ]
+
+
 def _build(ctx: Context, args: argparse.Namespace) -> int:
-    generator_settings = ctx.settings.generator
-    provider = ctx.providers({generator_settings.provider})[generator_settings.provider]
     layout = ctx.layout
-    generator = Generator(
-        provider=provider,
-        settings=generator_settings,
-        prompts=load_prompts(layout.prompts_dir),
-        now=ctx.now,
-    )
+    generators = _generators(ctx)
     if args.replace_duplicate_twins:
         if args.passage or args.faithful_only:
             raise ConfigError(
@@ -86,7 +110,7 @@ def _build(ctx: Context, args: argparse.Namespace) -> int:
             passages=read_records(layout.passages, Passage),
             questions=read_records(layout.questions, Question),
             existing=read_records(layout.items, Item),
-            generator=generator,
+            generators=generators,
             save=lambda built: write_records(layout.items, built),
         )
         log.info("event=build_done items=%d path=%s", len(items), layout.items)
@@ -95,7 +119,7 @@ def _build(ctx: Context, args: argparse.Namespace) -> int:
         passages=read_records(layout.passages, Passage),
         questions=read_records(layout.questions, Question),
         existing=read_records_if_present(layout.items, Item),
-        generator=generator,
+        generators=generators,
         selected={PassageId(p) for p in args.passage} if args.passage else None,
         save=lambda built: write_records(layout.items, built),
         faithful_only=args.faithful_only,
@@ -104,15 +128,39 @@ def _build(ctx: Context, args: argparse.Namespace) -> int:
     return 0
 
 
+def _overlap(ctx: Context, items: Sequence[Item], passages: Sequence[Passage]) -> frozenset[ItemId]:
+    """The subset both annotators label, recomputed from the items rather than stored."""
+    registers = {passage.id: passage.source_register for passage in passages}
+    return overlap_items(
+        items, registers, ctx.settings.worksheet.seed, ctx.settings.worksheet.overlap_fraction
+    )
+
+
 def _worksheet(ctx: Context, args: argparse.Namespace) -> int:
-    path = args.out or ctx.layout.worksheet
+    layout = ctx.layout
+    passages = read_records(layout.passages, Passage)
+    items = read_records(layout.items, Item)
+    chosen = _overlap(ctx, items, passages)
+    registers = {passage.id: passage.source_register for passage in passages}
+    path = args.out or layout.worksheet.with_name(
+        f"{layout.worksheet.stem}-{args.annotator}{layout.worksheet.suffix}"
+    )
     count = write_worksheet(
         path,
-        read_records(ctx.layout.passages, Passage),
-        read_records(ctx.layout.items, Item),
+        passages,
+        items,
         ctx.settings.worksheet.seed,
+        args.annotator,
+        chosen if args.overlap_only else None,
     )
-    log.info("event=worksheet_written items=%d path=%s", count, path)
+    log.info(
+        "event=worksheet_written annotator=%s items=%d overlap_only=%s path=%s subset=%s",
+        args.annotator,
+        count,
+        args.overlap_only,
+        path,
+        describe(items, registers, chosen),
+    )
     return 0
 
 
@@ -122,12 +170,23 @@ def _import_gold(ctx: Context, args: argparse.Namespace) -> int:
     except FileNotFoundError as exc:
         raise DataError(f"export file {args.export} does not exist") from exc
     items = read_records(ctx.layout.items, Item)
-    gold = import_gold(text, items)
-    write_records(ctx.layout.gold, gold)
+    passages = read_records(ctx.layout.passages, Passage)
+    chosen = _overlap(ctx, items, passages)
+    gold = import_gold(text, items, args.annotator, chosen, overlap_only=args.overlap_only)
+    # Labels already filed under other annotators are kept; this annotator's are replaced.
+    others = [
+        label
+        for label in read_records_if_present(ctx.layout.gold, GoldLabel)
+        if label.annotator != args.annotator
+    ]
+    merged = sorted(others + gold, key=lambda label: (label.item_id, label.annotator))
+    write_records(ctx.layout.gold, merged)
     log.info(
-        "event=gold_imported labels=%d unlabelled=%d path=%s",
+        "event=gold_imported annotator=%s labels=%d overlap=%d total=%d path=%s",
+        args.annotator,
         len(gold),
-        len(items) - len(gold),
+        sum(1 for label in gold if label.overlap),
+        len(merged),
         ctx.layout.gold,
     )
     return 0
@@ -145,6 +204,7 @@ def _judge(ctx: Context, args: argparse.Namespace) -> int:
         items=read_records(layout.items, Item),
         passages={passage.id: passage for passage in passages},
         judges=[Judge(settings, providers[settings.provider]) for settings in chosen],
+        arms=[JudgeArm(arm) for arm in args.arm] if args.arm else list(ctx.settings.judging.arms),
         runs=ctx.settings.judging.runs,
         existing=read_records_if_present(layout.judge_results, JudgeResult),
         prompts=load_prompts(layout.prompts_dir),
@@ -231,13 +291,31 @@ def _parser() -> argparse.ArgumentParser:
     )
     build.set_defaults(handler=_build)
     sheet = commands.add_parser("worksheet", help="write the blind labelling worksheet")
+    sheet.add_argument("--annotator", required=True, help="whose worksheet this is")
+    sheet.add_argument(
+        "--overlap-only",
+        action="store_true",
+        help="only the items both annotators label (the second annotator's sheet)",
+    )
     sheet.add_argument("--out", type=Path, help="where to write the HTML file")
     sheet.set_defaults(handler=_worksheet)
     gold = commands.add_parser("import-gold", help="import the worksheet's exported labels")
     gold.add_argument("export", type=Path, help="the JSON file the worksheet exported")
+    gold.add_argument("--annotator", required=True, help="who produced the export")
+    gold.add_argument(
+        "--overlap-only",
+        action="store_true",
+        help="refuse labels outside the overlap subset (the second annotator's sheet)",
+    )
     gold.set_defaults(handler=_import_gold)
     judge = commands.add_parser("judge", help="run every judge over every item")
     judge.add_argument("--judge", action="append", help="run only this judge (repeatable)")
+    judge.add_argument(
+        "--arm",
+        action="append",
+        choices=[arm.value for arm in JudgeArm],
+        help="run only this arm (repeatable); default: every arm in the configuration",
+    )
     judge.set_defaults(handler=_judge)
     scoring = commands.add_parser("score", help="compute every figure")
     scoring.add_argument("--gold", type=Path, help="the gold labels (default: data/gold.jsonl)")

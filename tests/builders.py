@@ -9,6 +9,8 @@ from datetime import UTC, date, datetime
 
 from meaning_evals.providers import Completion, CompletionRequest
 from meaning_evals.schema import (
+    JudgeArm,
+    Register,
     MECHANISM_TEXT,
     GoldLabel,
     Item,
@@ -40,18 +42,23 @@ FAITHFUL_ANSWER = (
     "Registration costs 40 pounds and lasts 12 months."
 )
 
-FOUR_MECHANISMS = (
+# Six mechanisms, two from each tier, as a v2 question requires.
+SIX_MECHANISMS = (
     Mechanism.DEONTIC_REVERSAL,
     Mechanism.QUANTITATIVE_DIVERGENCE,
-    Mechanism.SCOPE_SHIFT,
-    Mechanism.CONDITION_OMISSION,
+    Mechanism.SCALAR_STRENGTHENING,
+    Mechanism.EXHAUSTIVITY_IMPLICATURE,
+    Mechanism.PATHOS_INJECTION,
+    Mechanism.HEDGE_DELETION,
 )
 
 
-def make_passage(passage_id: str = "p01") -> Passage:
+def make_passage(passage_id: str = "p01", register: Register = Register.GOV_UK) -> Passage:
+    host = "https://www.gov.uk" if register is Register.GOV_UK else "https://www.nhs.uk"
     return Passage(
         id=PassageId(passage_id),
-        source_url=f"https://www.gov.uk/test-fixture-{passage_id}",
+        source_url=f"{host}/test-fixture-{passage_id}",
+        source_register=register,
         page_title="Invented fixture page",
         retrieved_on=date(2026, 9, 25),
         text=PASSAGE_TEXT,
@@ -59,7 +66,7 @@ def make_passage(passage_id: str = "p01") -> Passage:
 
 
 def make_question(
-    passage_id: str = "p01", mechanisms: tuple[Mechanism, ...] = FOUR_MECHANISMS
+    passage_id: str = "p01", mechanisms: tuple[Mechanism, ...] = SIX_MECHANISMS
 ) -> Question:
     return Question(
         passage_id=PassageId(passage_id),
@@ -96,9 +103,14 @@ def make_gold(
     diverges: bool,
     mechanism: Mechanism | None = None,
     span: str | None = None,
+    *,
+    annotator: str = "wms",
+    overlap: bool = False,
 ) -> GoldLabel:
     return GoldLabel(
         item_id=ItemId(item_id),
+        annotator=annotator,
+        overlap=overlap,
         diverges=diverges,
         mechanism=mechanism,
         quoted_span=span,
@@ -115,10 +127,13 @@ def make_result(
     mechanism: Mechanism | None = None,
     span: str | None = None,
     answer: str = FAITHFUL_ANSWER,
+    *,
+    arm: JudgeArm = JudgeArm.CLOSED,
 ) -> JudgeResult:
     return JudgeResult(
         item_id=ItemId(item_id),
         judge=judge,
+        arm=arm,
         run=run,
         requested_model=f"{judge}-model",
         returned_model_id=f"{judge}-model-2026",
