@@ -49,8 +49,7 @@ design is settled. Nothing has been generated, labelled or judged.
   materiality false-alarm rate reported apart from the twin rate. Left deliberately until
   real labels exist.
 - **Data.** No passages, no items, no labels.
-- The mechanism manual and the passage specification exist as documents elsewhere and should
-  be committed here as `MECHANISMS.md` and `PASSAGES.md`.
+- Scoring, as above. Everything else in this list is now in the repository.
 
 ## What to do next, in order
 
@@ -127,8 +126,11 @@ Keys come from the environment only. Scoring and reporting need no key.
 | `src/meaning_evals/overlap.py` | Which items both annotators label, and why it is computed rather than stored |
 | `prompts/divergent.txt` | Rewritten for v2; its v1 instruction was wrong for tiers 2 and 3 |
 | `prompts/unprompted*.txt` | The arm that breaks if the study's purpose reaches the model |
+| `MECHANISMS.md` | The labelling manual: nine tier 2 and 3 mechanisms, each with its diagnostic question and materiality floor. Must agree with `MECHANISM_TEXT` in `schema.py` |
+| `PASSAGES.md` | The passage specification: composition, selection criteria, the 20 GOV.UK candidates, generation and labelling protocol |
 | `MIGRATION.md` | What v2 breaks and why there is no migration script |
 | `ETHICS.md` | The recorded decision on the NHS passage group |
+| `writing/post-1-saturation.md` | Draft write-up of the v1 result, unpublished |
 
 ## Things that would be easy to get wrong
 
