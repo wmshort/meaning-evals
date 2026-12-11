@@ -49,7 +49,8 @@ design is settled. Nothing has been generated, labelled or judged.
   materiality false-alarm rate reported apart from the twin rate. Left deliberately until
   real labels exist.
 - **Data.** No passages, no items, no labels.
-- Scoring, as above. Everything else in this list is now in the repository.
+- Scoring, as above.
+- The v1 write-up lives in the `semiosphere` repository, not here: `content/forum-posts/`.
 
 ## What to do next, in order
 
@@ -130,7 +131,6 @@ Keys come from the environment only. Scoring and reporting need no key.
 | `PASSAGES.md` | The passage specification: composition, selection criteria, the 20 GOV.UK candidates, generation and labelling protocol |
 | `MIGRATION.md` | What v2 breaks and why there is no migration script |
 | `ETHICS.md` | The recorded decision on the NHS passage group |
-| `writing/post-1-saturation.md` | Draft write-up of the v1 result, unpublished |
 
 ## Things that would be easy to get wrong
 
