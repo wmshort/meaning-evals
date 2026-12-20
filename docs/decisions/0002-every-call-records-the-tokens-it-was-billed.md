@@ -1,0 +1,9 @@
+# ADR 0002: Every call records the tokens it was billed
+
+**Status.** Accepted (William, 13 December 2026, by the question tool; `HANDOFF.md` decisions 24 and 25).
+
+**Context.** William set two limits on v2's spend: the whole run under $200, and the Claude calls under $40, the latter an exception to the Anthropic account's earmark for another project. Both are to be checked against a projection from measured calls before the full run. The providers returned only text, model id and stop reason, so nothing was measured. Logging the counts would lose them after the run; reading the providers' dashboards cannot separate this run from others on the same account; a separate ledger file would be another file to keep in step with the items and results.
+
+**Decision.** Each adapter reports the tokens its call was billed: every prompt token as input, cache writes and reads included, and every generated token as output, thinking and reasoning included (Gemini reports its thinking apart, and the adapter adds it). `Item` and `JudgeResult` store them as optional `input_tokens` and `output_tokens`. `scripts/spend.py` prices them at the published rates it sets out, with their dates, and projects the full run from the mean tokens of each model and kind of call, exiting 0 only when the projection is complete and under both limits.
+
+**Consequences.** The write-up can report what the run cost as measured, not estimated, and the limits are checked from the data before money is spent. Records written before this carry no counts and are reported as such, never priced. The rates in the script go stale and must be updated by hand when a provider changes them; cached input is priced at the full rate, so the projection errs high. The change spans the provider adapters, `schema`, `build` and `judge`.

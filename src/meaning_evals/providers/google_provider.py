@@ -51,11 +51,24 @@ class GoogleProvider:
                 f"google call to {request.model} returned no model_version, so the result "
                 "could not be reported under the model that produced it"
             )
+        input_tokens, output_tokens = _tokens(response.usage_metadata)
         return Completion(
             text=response.text or "",
             model_id=response.model_version,
             finish_reason=_finish_reason(response),
+            input_tokens=input_tokens,
+            output_tokens=output_tokens,
         )
+
+
+def _tokens(
+    usage: types.GenerateContentResponseUsageMetadata | None,
+) -> tuple[int | None, int | None]:
+    """Prompt tokens, and output tokens with the thinking tokens, which Gemini reports apart."""
+    if usage is None:
+        return None, None
+    output = (usage.candidates_token_count or 0) + (usage.thoughts_token_count or 0)
+    return usage.prompt_token_count, output
 
 
 def _finish_reason(response: types.GenerateContentResponse) -> str | None:

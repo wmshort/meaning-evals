@@ -42,11 +42,18 @@ class CompletionRequest:
 
 @dataclass(frozen=True)
 class Completion:
-    """The response text and the model id the response itself reports."""
+    """The response text, the model id the response itself reports, and the tokens billed.
+
+    `input_tokens` counts every prompt token, cached or not; `output_tokens` counts every
+    token generated, thinking and reasoning included, since providers bill them as output.
+    Both are `None` when the response does not report them.
+    """
 
     text: str
     model_id: str
     finish_reason: str | None
+    input_tokens: int | None = None
+    output_tokens: int | None = None
 
 
 class Provider(Protocol):

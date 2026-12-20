@@ -6,13 +6,28 @@ licence (CC BY 4.0): https://creativecommons.org/licenses/by/4.0/
 
 Copyright (c) 2026 William Short.
 
-The source passages are not covered by that licence. Each passage is taken from a GOV.UK
-guidance page and is used under the Open Government Licence v3.0:
+The source passages are not covered by that licence. Each passage is copied verbatim, any
+cut marked "[…]", from a GOV.UK guidance page or a page of the NHS website, and is used
+under the Open Government Licence v3.0:
 https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/
 
+Information from the NHS website is licensed under the Open Government Licence v3.0.
+
 Every passage record in passages.jsonl carries its source URL, page title, retrieval date
-and the attribution statement the licence requires:
+and the attribution its source's terms require. A GOV.UK passage carries the statement
 
   Contains public sector information licensed under the Open Government Licence v3.0.
 
-Anyone reusing a passage, or an answer adapted from one, must keep that attribution.
+and a passage from the NHS website carries the NHS website's attribution, dated when the
+page was copied (DDMMYY), for example:
+
+  Information from the NHS website, as at 121226
+
+Only the text of a passage record comes from GOV.UK or the NHS website. The questions,
+the answers (including those written to misstate a passage), the labels and the judge
+results are this project's own, and none of them is information from either source.
+
+Anyone reusing a passage must keep its attribution. Anything adapted from a passage, the
+answers included, takes the statement "Contains public sector information licensed under
+the Open Government Licence v3.0." and, where it is adapted from the NHS website, must not
+be attributed to the NHS website (the NHS website's terms and conditions, § 3.6(b)).

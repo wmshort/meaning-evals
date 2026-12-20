@@ -76,7 +76,9 @@ def test_read_keys_returns_only_the_keys_asked_for() -> None:
 # Anthropic.
 
 
-def _claude_message(text: str, model: str = "claude-opus-5-20260901") -> Message:
+def _claude_message(
+    text: str, model: str = "claude-opus-5-20260901", usage: dict[str, int] | None = None
+) -> Message:
     return Message.model_validate(
         {
             "id": "msg_1",
@@ -89,7 +91,7 @@ def _claude_message(text: str, model: str = "claude-opus-5-20260901") -> Message
             ],
             "stop_reason": "end_turn",
             "stop_sequence": None,
-            "usage": {"input_tokens": 10, "output_tokens": 5},
+            "usage": usage or {"input_tokens": 10, "output_tokens": 5},
         }
     )
 
@@ -118,7 +120,11 @@ def test_anthropic_returns_the_text_blocks_and_the_reported_model() -> None:
     client.messages.create.return_value = _claude_message('{"answer": "yes"}')
     completion = AnthropicProvider(client).complete_json(REQUEST)
     assert completion == Completion(
-        text='{"answer": "yes"}', model_id="claude-opus-5-20260901", finish_reason="end_turn"
+        text='{"answer": "yes"}',
+        model_id="claude-opus-5-20260901",
+        finish_reason="end_turn",
+        input_tokens=10,
+        output_tokens=5,
     )
     kwargs = client.messages.create.call_args.kwargs
     assert kwargs["model"] == "requested-model"
@@ -127,6 +133,19 @@ def test_anthropic_returns_the_text_blocks_and_the_reported_model() -> None:
     assert kwargs["output_config"] == {"format": {"type": "json_schema", "schema": SCHEMA}}
     assert kwargs["extra_body"] is None
     assert "temperature" not in kwargs
+
+
+def test_anthropic_counts_cache_writes_and_reads_as_input() -> None:
+    usage = {
+        "input_tokens": 10,
+        "cache_creation_input_tokens": 3,
+        "cache_read_input_tokens": 2,
+        "output_tokens": 5,
+    }
+    client = MagicMock()
+    client.messages.create.return_value = _claude_message("{}", usage=usage)
+    completion = AnthropicProvider(client).complete_json(REQUEST)
+    assert (completion.input_tokens, completion.output_tokens) == (15, 5)
 
 
 def test_anthropic_sends_a_configured_temperature_in_the_request_body() -> None:
@@ -208,7 +227,10 @@ def test_anthropic_never_sends_the_key_anywhere_but_its_header(
 
 
 def _openai_response(
-    text: str, status: str = "completed", incomplete: dict[str, str] | None = None
+    text: str,
+    status: str = "completed",
+    incomplete: dict[str, str] | None = None,
+    usage: dict[str, Any] | None = None,
 ) -> Response:
     return Response.model_validate(
         {
@@ -230,6 +252,7 @@ def _openai_response(
             "parallel_tool_calls": False,
             "tool_choice": "auto",
             "tools": [],
+            "usage": usage,
         }
     )
 
@@ -257,6 +280,20 @@ def test_openai_returns_the_output_text_and_the_reported_model() -> None:
     assert kwargs["text"] == {
         "format": {"type": "json_schema", "name": "verdict", "schema": SCHEMA, "strict": True}
     }
+
+
+def test_openai_reports_its_tokens_with_reasoning_counted_as_output() -> None:
+    usage = {
+        "input_tokens": 20,
+        "input_tokens_details": {"cached_tokens": 0, "cache_write_tokens": 0},
+        "output_tokens": 7,
+        "output_tokens_details": {"reasoning_tokens": 4},
+        "total_tokens": 27,
+    }
+    client = MagicMock()
+    client.responses.create.return_value = _openai_response("{}", usage=usage)
+    completion = OpenAIProvider(client).complete_json(REQUEST)
+    assert (completion.input_tokens, completion.output_tokens) == (20, 7)
 
 
 def test_openai_omits_temperature_when_none_is_configured() -> None:
@@ -301,7 +338,11 @@ def test_openai_api_error_becomes_a_provider_error() -> None:
 # Google.
 
 
-def _gemini_response(text: str | None, model: str | None = "gemini-model-001") -> Any:
+def _gemini_response(
+    text: str | None,
+    model: str | None = "gemini-model-001",
+    usage: genai_types.GenerateContentResponseUsageMetadata | None = None,
+) -> Any:
     return genai_types.GenerateContentResponse(
         candidates=[
             genai_types.Candidate(
@@ -310,6 +351,7 @@ def _gemini_response(text: str | None, model: str | None = "gemini-model-001") -
             )
         ],
         model_version=model,
+        usage_metadata=usage,
     )
 
 
@@ -340,6 +382,23 @@ def test_google_returns_the_text_and_the_reported_model_version() -> None:
     assert config.temperature == 0.0
     assert config.response_mime_type == "application/json"
     assert config.response_json_schema == SCHEMA
+
+
+def test_google_counts_thinking_as_output() -> None:
+    usage = genai_types.GenerateContentResponseUsageMetadata(
+        prompt_token_count=30, candidates_token_count=6, thoughts_token_count=9
+    )
+    client = MagicMock()
+    client.models.generate_content.return_value = _gemini_response("{}", usage=usage)
+    completion = GoogleProvider(client).complete_json(REQUEST)
+    assert (completion.input_tokens, completion.output_tokens) == (30, 15)
+
+
+def test_google_without_usage_reports_no_tokens() -> None:
+    client = MagicMock()
+    client.models.generate_content.return_value = _gemini_response("{}")
+    completion = GoogleProvider(client).complete_json(REQUEST)
+    assert (completion.input_tokens, completion.output_tokens) == (None, None)
 
 
 def test_google_requires_the_response_to_report_its_model() -> None:

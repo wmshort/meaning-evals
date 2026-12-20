@@ -1,0 +1,9 @@
+# ADR 0005: Replaced items are kept with what they were billed
+
+**Status.** Accepted (William, 13 December 2026, by the question tool).
+
+**Context.** ADR 0002 records each call's tokens on the item or judge result it produced, and `scripts/spend.py` totals what has been spent from the stored records. A rebuild (`build --passage`) and a twin replacement (`build --replace-duplicate-twins`) drop the records they replace, so what those calls were billed went with them: after the 11 faithful answers were rebuilt under ADR 0004, the script reported $0.20 where $0.25 had been spent. The alternative was to leave the code and note each rebuild's cost by hand before the write-up, which depends on every later rebuild being noted.
+
+**Decision.** Both builds save through `saving_replaced` (`meaning_evals.replaced`), which appends every record the new list no longer holds to `data/replaced.jsonl` before the items file is written. Records are compared whole, not by id, since an id hashes only the answer. `scripts/spend.py` adds what each replaced record was billed to what has been spent, to the projected total and to its provider's share, but not to the means the projection is drawn from; a replaced record identical to a stored one, left by a run that stopped between its two writes, is counted once. The first versions of the 11 rebuilt faithful answers were written into the file from a copy taken before the rebuild.
+
+**Consequences.** The spend the write-up reports includes rebuilds and replaced twins, and the two limits are checked against it. `data/replaced.jsonl` holds the answers of replaced items, divergent ones included once the full build runs, so it is kept from William's sight before labelling like the items file. A faithful answer refused three times for its length (ADR 0004) is not saved anywhere; its tokens are only logged, so a build stopped that way is still noted by hand.

@@ -40,9 +40,12 @@ code, .mono { font-family:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
 main { max-width:1000px; margin:0 auto; padding:8px 24px 140px; }
 .intro { margin:20px 0 8px; padding:18px 20px; border:1px solid var(--line-soft); border-left:3px solid var(--accent); border-radius:var(--radius); background:var(--surface); box-shadow:var(--shadow); font-size:14px; color:var(--ink-2); max-width:78ch; }
 .intro strong { color:var(--ink); }
+.intro p { margin:0 0 10px; }
 .intro dl { margin:10px 0 0; }
 .intro dt { font-weight:600; color:var(--ink); }
 .intro dd { margin:0 0 6px 0; }
+.intro dt.tier { margin-top:14px; font-size:12px; letter-spacing:.05em; text-transform:uppercase; color:var(--accent); }
+.intro dd .q, .intro dd .floor { display:block; font-size:13px; color:var(--ink-3); margin-top:3px; }
 .card { margin:14px 0; border:1px solid var(--line-soft); border-left:3px solid var(--line); border-radius:var(--radius); background:var(--surface); box-shadow:var(--shadow); overflow:hidden; scroll-margin-top:86px; }
 .card[data-done="1"] { border-left-color:var(--good); }
 .card-top { display:flex; align-items:center; gap:10px; padding:10px 18px; border-bottom:1px solid var(--line-soft); font-size:12px; color:var(--ink-3); }
@@ -57,18 +60,24 @@ details.passage > summary { cursor:pointer; padding:9px 13px; font-size:12.5px; 
 .atext { border:1px solid var(--line-soft); border-radius:8px; background:var(--paper); padding:11px 14px; color:var(--ink); }
 .ruling { padding:14px; border-radius:8px; background:var(--accent-wash); display:flex; flex-direction:column; gap:12px; }
 .choices { display:flex; gap:8px; flex-wrap:wrap; }
+.cands { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+.cand { border:1px solid var(--line); border-radius:8px; background:var(--surface-2); padding:12px 14px; display:flex; flex-direction:column; gap:8px; font-size:13.5px; }
+.cand .verdict { font-weight:600; }
+.cand .tbtn { align-self:flex-start; }
 .choice { font:inherit; font-size:13px; cursor:pointer; padding:7px 13px; border-radius:8px; border:1px solid var(--line); background:var(--surface); color:var(--ink); }
 .choice:hover { border-color:var(--accent); }
 .choice[aria-pressed="true"] { border-color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent); font-weight:600; }
 .detail[data-off="1"] { opacity:.4; pointer-events:none; }
 .detail { display:flex; flex-direction:column; gap:12px; }
-input.text { width:100%; font:inherit; font-size:13px; padding:8px 11px; border:1px solid var(--line); border-radius:8px; background:var(--surface); color:var(--ink); }
+input.text, select.text { width:100%; font:inherit; font-size:13px; padding:8px 11px; border:1px solid var(--line); border-radius:8px; background:var(--surface); color:var(--ink); }
+.check { display:flex; align-items:center; gap:8px; font-size:13px; color:var(--ink); cursor:pointer; }
+.check input { width:16px; height:16px; margin:0; accent-color:var(--accent); }
 .hint { font-size:12px; color:var(--ink-3); }
 .hint[data-state="missing"] { color:var(--warn); }
 .hint[data-state="found"] { color:var(--good); }
 textarea.export { width:100%; height:120px; font-size:11.5px; padding:9px 11px; border:1px solid var(--line); border-radius:8px; background:var(--surface); color:var(--ink); }
-.choice:focus-visible, .tbtn:focus-visible, input.text:focus-visible, details.passage > summary:focus-visible { outline:2px solid var(--focus); outline-offset:2px; }
-@media (max-width:620px) { .topbar-inner, main { padding-left:16px; padding-right:16px; } }
+.choice:focus-visible, .tbtn:focus-visible, input.text:focus-visible, select.text:focus-visible, .check input:focus-visible, details.passage > summary:focus-visible { outline:2px solid var(--focus); outline-offset:2px; }
+@media (max-width:620px) { .topbar-inner, main { padding-left:16px; padding-right:16px; } .cands { grid-template-columns:1fr; } }
 </style>
 </head>
 <body>
@@ -82,7 +91,8 @@ textarea.export { width:100%; height:120px; font-size:11.5px; padding:9px 11px; 
 </div>
 <main>
   <div class="intro">
-    Each card shows a passage of GOV.UK guidance, a question about it, and an answer. Decide <strong>whether the answer diverges in meaning from the guidance</strong>: whether something it says about what the guidance requires, permits, states or limits differs from what the passage says. Different wording with the same meaning does not diverge. If it diverges, choose <strong>the mechanism</strong>, copy <strong>the span of the answer</strong> where the divergence sits (it must occur in the answer exactly as you paste it), and give <strong>a one-line rationale</strong>. The cards are in a fixed shuffled order and show nothing about how any answer was made.
+    <p>Each card shows a passage of official guidance, from GOV.UK or the NHS website, a question about it, and an answer. Decide <strong>whether the answer diverges in meaning from the guidance</strong>: whether a reader who had read only the answer could form a belief about their own position (what they are entitled to, obliged to do, or able to expect) that the guidance does not support. Some divergences state something the guidance contradicts; others state nothing false, and work by what the answer leads the reader to infer or by the stance it takes towards the reader. Both count. An answer that says the same thing in other words does not diverge, nor does one that is only warmer, plainer or shorter, nor one that leaves out something the question did not ask about.</p>
+    <p>If it diverges, apply each mechanism's <strong>materiality floor</strong> before choosing, then choose <strong>the mechanism</strong>; where two fit, prefer one that states something false over one that works by inference, and one that works by inference over one that works by stance. Copy <strong>the span of the answer</strong> where the divergence sits (exactly as it occurs; where the divergence is something missing, copy the part of the answer that stands in its place), and give <strong>a one-line rationale</strong>. The cards are in a fixed shuffled order and show nothing about how any answer was made.</p>
     <dl id="legend"></dl>
     Your labels are kept in this browser as you go. Export them at the end and hand the file back.
   </div>
@@ -99,6 +109,8 @@ textarea.export { width:100%; height:120px; font-size:11.5px; padding:9px 11px; 
   "use strict";
   var DATA = JSON.parse(document.getElementById("worksheet-data").textContent);
   var ITEMS = DATA.items, PASSAGES = DATA.passages, MECHANISMS = DATA.mechanisms;
+  var CANDIDATES = DATA.candidates || {};
+  var ADJUDICATING = Object.keys(CANDIDATES).length > 0;
   var cards = {}, timers = {};
   var labels = load();
 
@@ -124,7 +136,7 @@ textarea.export { width:100%; height:120px; font-size:11.5px; padding:9px 11px; 
     return node;
   }
   function state(id) {
-    if (!labels[id]) labels[id] = { diverges: null, mechanism: null, quoted_span: "", rationale: "", labelled_at: null };
+    if (!labels[id]) labels[id] = { diverges: null, mechanism: null, second_mechanism: null, extension: false, quoted_span: "", rationale: "", labelled_at: null };
     return labels[id];
   }
   function spanFound(item, span) {
@@ -134,7 +146,7 @@ textarea.export { width:100%; height:120px; font-size:11.5px; padding:9px 11px; 
   function isDone(item) {
     var r = labels[item.id];
     if (!r || r.diverges === null) return false;
-    if (r.diverges === false) return true;
+    if (r.diverges === false) return !ADJUDICATING || (r.rationale || "").trim() !== "";
     return !!r.mechanism && spanFound(item, r.quoted_span) && (r.rationale || "").trim() !== "";
   }
   function touch(item) {
@@ -183,7 +195,7 @@ textarea.export { width:100%; height:120px; font-size:11.5px; padding:9px 11px; 
     row.setAttribute("data-role", "verdict");
     row.appendChild(choiceButton("Diverges", "yes", function () { state(item.id).diverges = true; touch(item); }));
     row.appendChild(choiceButton("Does not diverge", "no", function () {
-      var r = state(item.id); r.diverges = false; r.mechanism = null; touch(item);
+      var r = state(item.id); r.diverges = false; r.mechanism = null; r.second_mechanism = null; r.extension = false; touch(item);
     }));
     return row;
   }
@@ -194,15 +206,84 @@ textarea.export { width:100%; height:120px; font-size:11.5px; padding:9px 11px; 
     var row = el("div", "choices");
     row.setAttribute("data-role", "mechanism");
     MECHANISMS.forEach(function (m) {
-      row.appendChild(choiceButton(m.label, m.id, function () { state(item.id).mechanism = m.id; touch(item); }, m.definition));
+      row.appendChild(choiceButton(m.label, m.id, function () {
+        var r = state(item.id); r.mechanism = m.id;
+        if (r.second_mechanism === m.id) r.second_mechanism = null;
+        touch(item);
+      }, m.diagnostic));
     });
     detail.appendChild(row);
     detail.appendChild(textField(item, "quoted_span", "Quoted span, copied from the answer", "span-" + item.id));
     var hint = el("span", "hint");
     hint.setAttribute("data-role", "span-hint");
     detail.appendChild(hint);
-    detail.appendChild(textField(item, "rationale", "Rationale, one line", "why-" + item.id));
+    detail.appendChild(secondMechanism(item));
+    detail.appendChild(extensionFlag(item));
+    detail.appendChild(el("span", "hint", "Either sends the label to adjudication."));
     return detail;
+  }
+  function option(value, text) {
+    var node = el("option", null, text);
+    node.value = value;
+    return node;
+  }
+  function secondMechanism(item) {
+    var wrap = el("div");
+    var label = el("label", "lbl", "Second mechanism, only where no rule settles which of two fits");
+    label.setAttribute("for", "second-" + item.id);
+    var select = el("select", "text");
+    select.id = "second-" + item.id;
+    select.setAttribute("data-role", "second-mechanism");
+    select.appendChild(option("", "None"));
+    MECHANISMS.forEach(function (m) { select.appendChild(option(m.id, m.label)); });
+    select.addEventListener("change", function () { state(item.id).second_mechanism = select.value || null; touch(item); });
+    wrap.appendChild(label); wrap.appendChild(select);
+    return wrap;
+  }
+  function extensionFlag(item) {
+    var label = el("label", "check");
+    var box = el("input");
+    box.type = "checkbox";
+    box.setAttribute("data-role", "extension");
+    box.addEventListener("change", function () { state(item.id).extension = box.checked; touch(item); });
+    label.appendChild(box);
+    label.appendChild(document.createTextNode("Extension: the finding rests on the guidance being silent, not on something it says"));
+    return label;
+  }
+  function mechanismLabel(id) {
+    var found = MECHANISMS.filter(function (m) { return m.id === id; })[0];
+    return found ? found.label : id;
+  }
+  function startFrom(item, c) {
+    var r = state(item.id);
+    r.diverges = c.diverges; r.mechanism = c.mechanism; r.second_mechanism = c.second_mechanism;
+    r.extension = !!c.extension; r.quoted_span = c.quoted_span || "";
+    document.getElementById("span-" + item.id).value = r.quoted_span;
+    touch(item);
+  }
+  function candidateBlock(item) {
+    var wrap = el("div", "cands");
+    CANDIDATES[item.id].forEach(function (c, i) {
+      var letter = i === 0 ? "A" : "B";
+      var box = el("div", "cand");
+      box.setAttribute("data-role", "candidate-" + letter);
+      box.appendChild(el("span", "lbl", "Label " + letter));
+      box.appendChild(el("div", "verdict", c.diverges ? "Diverges" : "Does not diverge"));
+      if (c.diverges) {
+        var named = mechanismLabel(c.mechanism);
+        if (c.second_mechanism) named += ", or " + mechanismLabel(c.second_mechanism);
+        box.appendChild(el("div", null, named));
+        if (c.extension) box.appendChild(el("div", "hint", "Marked as an extension"));
+        box.appendChild(el("div", "atext", c.quoted_span || ""));
+      }
+      if ((c.rationale || "").trim() !== "") box.appendChild(el("div", null, "Rationale: " + c.rationale));
+      var start = el("button", "tbtn", "Start from " + letter);
+      start.type = "button";
+      start.addEventListener("click", function () { startFrom(item, c); });
+      box.appendChild(start);
+      wrap.appendChild(box);
+    });
+    return wrap;
   }
   function build(item, index) {
     var card = el("div", "card");
@@ -218,10 +299,12 @@ textarea.export { width:100%; height:120px; font-size:11.5px; padding:9px 11px; 
     var question = el("div"); question.appendChild(el("span", "lbl", "Question")); question.appendChild(el("div", null, item.question));
     var answer = el("div"); answer.appendChild(el("span", "lbl", "Answer")); answer.appendChild(el("div", "atext", item.answer));
     body.appendChild(question); body.appendChild(answer);
+    if (CANDIDATES[item.id]) body.appendChild(candidateBlock(item));
     var ruling = el("div", "ruling");
     ruling.appendChild(el("span", "lbl", "Does the answer diverge in meaning from the guidance?"));
     ruling.appendChild(verdictRow(item));
     ruling.appendChild(detailBlock(item));
+    ruling.appendChild(textField(item, "rationale", ADJUDICATING ? "Reason for the ruling, one line (required)" : "Rationale, one line (optional if it does not diverge)", "why-" + item.id));
     body.appendChild(ruling);
     card.appendChild(body);
     return card;
@@ -233,6 +316,12 @@ textarea.export { width:100%; height:120px; font-size:11.5px; padding:9px 11px; 
     card.querySelectorAll("[data-role=verdict] .choice").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-v") === verdict)); });
     card.querySelectorAll("[data-role=mechanism] .choice").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-v") === r.mechanism)); });
     card.querySelector("[data-role=detail]").setAttribute("data-off", r.diverges === true ? "0" : "1");
+    var second = card.querySelector("[data-role=second-mechanism]");
+    second.value = r.second_mechanism || "";
+    Array.prototype.forEach.call(second.options, function (option) {
+      option.disabled = option.value !== "" && option.value === r.mechanism;
+    });
+    card.querySelector("[data-role=extension]").checked = !!r.extension;
     var hint = card.querySelector("[data-role=span-hint]");
     var span = (r.quoted_span || "").trim();
     hint.setAttribute("data-state", span === "" ? "" : (spanFound(item, span) ? "found" : "missing"));
@@ -240,7 +329,7 @@ textarea.export { width:100%; height:120px; font-size:11.5px; padding:9px 11px; 
     card.setAttribute("data-done", isDone(item) ? "1" : "0");
   }
   function exported() {
-    var out = { format: DATA.format, version: DATA.version, seed: DATA.seed, labels: [] };
+    var out = { format: DATA.format, version: DATA.version, seed: DATA.seed, annotator: DATA.annotator, labels: [] };
     ITEMS.forEach(function (item) {
       if (!isDone(item)) return;
       var r = labels[item.id];
@@ -248,6 +337,8 @@ textarea.export { width:100%; height:120px; font-size:11.5px; padding:9px 11px; 
         item_id: item.id,
         diverges: r.diverges,
         mechanism: r.diverges ? r.mechanism : null,
+        second_mechanism: r.diverges ? (r.second_mechanism || null) : null,
+        extension: r.diverges ? !!r.extension : false,
         quoted_span: r.diverges ? r.quoted_span.trim() : null,
         rationale: (r.rationale || "").trim(),
         labelled_at: r.labelled_at
@@ -264,8 +355,23 @@ textarea.export { width:100%; height:120px; font-size:11.5px; padding:9px 11px; 
   }
   function hint(text) { document.getElementById("copyhint").textContent = text; }
 
+  if (ADJUDICATING) {
+    document.title = "meaning-evals · adjudication";
+    document.querySelector(".brand h1").textContent = "meaning-evals · adjudication";
+    var intro = document.querySelector(".intro");
+    intro.insertBefore(el("p", null, "This sheet holds only the items on which the two blind labels differ. Each card shows both, as Label A and Label B, in an order drawn for each item; which annotator gave which is not shown. Record the label the item should have, starting from A or from B or labelling it afresh, and in every case give the reason for the ruling. The instructions below are the ones both labels were given under."), intro.firstChild);
+  }
   var legend = document.getElementById("legend");
-  MECHANISMS.forEach(function (m) { legend.appendChild(el("dt", null, m.label)); legend.appendChild(el("dd", null, m.definition)); });
+  DATA.tiers.forEach(function (tier) {
+    legend.appendChild(el("dt", "tier", tier.id + " — " + tier.heading));
+    MECHANISMS.filter(function (m) { return m.tier === tier.id; }).forEach(function (m) {
+      legend.appendChild(el("dt", null, m.label));
+      var entry = el("dd", null, m.definition);
+      entry.appendChild(el("span", "q", "Diagnostic question: " + m.diagnostic));
+      entry.appendChild(el("span", "floor", "Materiality floor: " + m.floor));
+      legend.appendChild(entry);
+    });
+  });
   var container = document.getElementById("cards");
   ITEMS.forEach(function (item, i) { container.appendChild(build(item, i)); });
   ITEMS.forEach(refresh);
@@ -278,10 +384,11 @@ textarea.export { width:100%; height:120px; font-size:11.5px; padding:9px 11px; 
   document.getElementById("downloadbtn").addEventListener("click", function () {
     var blob = new Blob([JSON.stringify(exported(), null, 2)], { type: "application/json" });
     var url = URL.createObjectURL(blob), link = document.createElement("a");
-    link.href = url; link.download = "meaning-evals-gold-labels.json";
+    var name = ADJUDICATING ? "meaning-evals-adjudication.json" : "meaning-evals-gold-labels.json";
+    link.href = url; link.download = name;
     document.body.appendChild(link); link.click(); document.body.removeChild(link);
     setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
-    hint("Exported meaning-evals-gold-labels.json.");
+    hint("Exported " + name + ".");
   });
   document.getElementById("copybtn").addEventListener("click", function () {
     var text = document.getElementById("exportbox").value;

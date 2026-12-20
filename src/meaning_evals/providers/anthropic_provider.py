@@ -53,4 +53,17 @@ class AnthropicProvider:
                 f"anthropic call to {request.model} failed ({type(exc).__name__}): {exc}"
             ) from exc
         text = "".join(block.text for block in message.content if isinstance(block, TextBlock))
-        return Completion(text=text, model_id=message.model, finish_reason=message.stop_reason)
+        usage = message.usage
+        # Cache writes and reads are reported apart from `input_tokens`; all three are input.
+        input_tokens = (
+            usage.input_tokens
+            + (usage.cache_creation_input_tokens or 0)
+            + (usage.cache_read_input_tokens or 0)
+        )
+        return Completion(
+            text=text,
+            model_id=message.model,
+            finish_reason=message.stop_reason,
+            input_tokens=input_tokens,
+            output_tokens=usage.output_tokens,
+        )

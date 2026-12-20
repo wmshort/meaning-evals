@@ -1,6 +1,6 @@
 [project]
 name = "meaning-evals"
-version = "1.0.0"
+version = "2.0.0"
 description = "Measures whether a model can tell a meaning-level divergence from a faithful paraphrase of official guidance."
 readme = "README.md"
 license = "MIT"

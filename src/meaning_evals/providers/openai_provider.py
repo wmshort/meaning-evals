@@ -49,10 +49,14 @@ class OpenAIProvider:
             raise ProviderError(
                 f"openai call to {request.model} failed ({type(exc).__name__}): {exc}"
             ) from exc
+        usage = response.usage
         return Completion(
             text=response.output_text,
             model_id=response.model,
             finish_reason=_finish_reason(response),
+            # `output_tokens` already includes the reasoning tokens.
+            input_tokens=None if usage is None else usage.input_tokens,
+            output_tokens=None if usage is None else usage.output_tokens,
         )
 
 

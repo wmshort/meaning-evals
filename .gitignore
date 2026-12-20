@@ -14,5 +14,5 @@ dist/
 build/
 *.egg-info/
 
-# data/runs/ is kept: the judge results are the provenance of every reported figure
-# (about 650 records of a few hundred bytes each, well under a megabyte).
+# data/runs/ and data/v1/runs/ are kept: the judge results are the provenance of every
+# reported figure (v1's are 864 records, 376 KB).

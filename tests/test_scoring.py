@@ -5,7 +5,15 @@ from __future__ import annotations
 import pytest
 
 from meaning_evals.errors import DataError
-from meaning_evals.schema import GoldLabel, Item, ItemKind, JudgeResult, Mechanism, PassageId
+from meaning_evals.schema import (
+    GoldLabel,
+    Item,
+    ItemKind,
+    JudgeResult,
+    Mechanism,
+    PassageId,
+    Register,
+)
 from meaning_evals.scoring import Figure, Rater, ScoreSet, score
 
 from .builders import FIXED_NOW, make_gold, make_item, make_result
@@ -50,6 +58,7 @@ RESULTS = _verdicts("a", 1, A1) + _verdicts("a", 2, A2) + _verdicts("b", 1, B1)
 
 
 GOLD_FILE = "data/gold.jsonl"
+REGISTERS = {PassageId("p01"): Register.GOV_UK, PassageId("p02"): Register.GOV_UK}
 
 
 def _score(
@@ -63,6 +72,7 @@ def _score(
         items,
         gold,
         results,
+        registers=REGISTERS,
         resamples=resamples,
         seed=7,
         now=lambda: FIXED_NOW,
@@ -102,6 +112,7 @@ def test_false_alarms_on_recently_changed_guidance_are_reported_apart() -> None:
         items,
         GOLD,
         RESULTS,
+        registers=REGISTERS,
         resamples=200,
         seed=7,
         now=lambda: FIXED_NOW,
@@ -191,6 +202,92 @@ def test_records_for_items_no_longer_built_are_excluded_and_counted() -> None:
 def test_intent_and_gold_disagreements_are_listed() -> None:
     disagreements = _score().intent_disagreements
     assert [(d.item_id, d.gold_diverges) for d in disagreements] == [("d3", False)]
+
+
+# d2 recorded with a second mechanism: polarity reversal, or scope shift. Judge a names scope
+# shift on it in both runs; judge b leaves it unflagged.
+PAIRED = [
+    make_gold("d2", True, POLARITY, SPAN, second=SCOPE) if g.item_id == "d2" else g for g in GOLD
+]
+
+
+def test_a_judge_naming_either_of_two_recorded_mechanisms_is_counted_right() -> None:
+    scores = _score(gold=PAIRED)
+    scope = {"section": "mechanism", "judge": "a", "run": 1, "mechanism": SCOPE}
+    # Judge a names scope shift on d1, d2, n1: d1 and d2 now count as scope shifts for it.
+    assert _figure(scores, **scope, metric="precision").value == pytest.approx(2 / 3)
+    assert _figure(scores, **scope, metric="recall").value == pytest.approx(1.0)
+    assert _figure(scores, **scope, metric="recall").n == 2
+    # d2 is not also held against judge a as a missed polarity reversal.
+    assert _figure(scores, **{**scope, "mechanism": POLARITY}, metric="recall").n == 0
+    # Against its own reading of the gold, judge a agrees on 5 of 6 categories: a says scope
+    # shift 3 times and none 3 times, the gold scope shift twice and none 4 times, so
+    # chance = (3*2 + 3*4) / 36 = 0.5 and kappa = 2/3. Without the credit it would be 3/7.
+    run = {"section": "detection", "judge": "a", "run": 1}
+    assert _figure(scores, **run, metric="kappa_mechanism").value == pytest.approx(2 / 3)
+
+
+def test_a_judge_naming_neither_mechanism_is_held_to_the_first() -> None:
+    scores = _score(gold=PAIRED)
+    polarity = {"section": "mechanism", "judge": "b", "run": 1, "mechanism": POLARITY}
+    assert _figure(scores, **polarity, metric="recall").value == pytest.approx(0.0)
+    assert _figure(scores, **polarity, metric="recall").n == 1
+
+
+def test_agreement_with_the_gold_reads_it_for_each_rater_separately() -> None:
+    scores = _score(gold=PAIRED)
+    self_view = {"section": "self_agreement", "judge": "a", "view": "mechanism"}
+    # Run 2 names scope shift on d1 and d2 only: it matches its reading of the gold everywhere.
+    assert _figure(scores, **self_view, metric="kappa_run2_gold").value == pytest.approx(1.0)
+    pair = {"section": "judge_agreement", "judge": "a", "other_judge": "b", "run": 1}
+    # Judge b names scope shift on d1 only, so for b the gold keeps d2 as polarity reversal:
+    # agree 5/6, b says scope 1 and none 5, the gold scope 1, polarity 1, none 4;
+    # chance = (1*1 + 5*4) / 36 = 21/36, kappa = (30 - 21) / (36 - 21) = 0.6.
+    second = _figure(scores, **pair, view="mechanism", metric="kappa_second_gold")
+    assert second.value == pytest.approx(0.6)
+    first = _figure(scores, **pair, view="mechanism", metric="kappa_first_gold")
+    assert first.value == pytest.approx(2 / 3)
+
+
+def test_an_intent_matching_the_second_mechanism_is_no_disagreement() -> None:
+    # d1 was built as a scope shift; the expert recorded polarity reversal, or scope shift.
+    gold = [
+        make_gold("d1", True, POLARITY, SPAN, second=SCOPE) if g.item_id == "d1" else g
+        for g in GOLD
+    ]
+    assert [d.item_id for d in _score(gold=gold).intent_disagreements] == ["d3"]
+    other = Mechanism.RELEVANCE_SHIFT
+    gold = [
+        make_gold("d1", True, POLARITY, SPAN, second=other) if g.item_id == "d1" else g
+        for g in GOLD
+    ]
+    listed = _score(gold=gold).intent_disagreements[0]
+    assert (listed.item_id, listed.gold_mechanism, listed.gold_second_mechanism) == (
+        "d1",
+        POLARITY,
+        other,
+    )
+
+
+def test_labels_sent_to_adjudication_are_counted_by_pair_and_by_extension() -> None:
+    gold = [
+        make_gold("d1", True, SCOPE, SPAN, second=POLARITY, extension=True)
+        if g.item_id == "d1"
+        else g
+        for g in PAIRED
+    ]
+    scores = _score(gold=gold)
+    # d1 and d2 record the same pair in opposite orders: one pair, two labels.
+    assert [(p.first, p.second, p.labels) for p in scores.mechanism_pairs] == [(SCOPE, POLARITY, 2)]
+    counts = {c.mechanism: (c.labels, c.extensions) for c in scores.extensions}
+    assert list(counts) == list(Mechanism)
+    assert counts[SCOPE] == (1, 1)
+    assert counts[POLARITY] == (1, 0)
+    assert counts[Mechanism.HEDGE_DELETION] == (0, 0)
+
+
+def test_without_second_mechanisms_there_are_no_pairs() -> None:
+    assert _score().mechanism_pairs == ()
 
 
 def test_every_figure_reports_n_and_intervals_are_reproducible() -> None:

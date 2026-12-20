@@ -1,0 +1,34 @@
+# Who maps the open arm's descriptions onto mechanisms, and how it is checked (ADR 0011).
+#
+# Kept apart from config.toml on purpose: that file fixes how the judges ran, and its
+# checksum is in the registered predictions (docs/PREDICTIONS.md), so it is not edited.
+
+# The model `map` uses. Chosen on 19 December 2026 by ADR 0011's rule, from the trial in
+# data/mapping-trial.jsonl: it recovered the expert's mechanism on 82 of his 88 reasons,
+# where gpt-6.2-sol recovered 83 and gemini-4-hydrogen 81, and its calls cost the least.
+mapper = "claude-haiku-5-5"
+# How many of each judge's descriptions the expert maps blind.
+sample_per_judge = 50
+# How many of the expert's own reasons for each mechanism the candidates are tried on.
+reasons_per_mechanism = 6
+# Calls in flight at once.
+workers = 6
+
+# The candidates for mapper, one from each provider. None may be a judge or a generator.
+# scripts/mapper_trial.py tries them and applies the rule.
+[[candidates]]
+provider = "openai"
+model = "gpt-6.2-sol"
+effort = "high"
+max_output_tokens = 16000
+
+[[candidates]]
+provider = "google"
+model = "gemini-4-hydrogen"
+max_output_tokens = 16000
+
+[[candidates]]
+provider = "anthropic"
+model = "claude-haiku-5-5"
+effort = "high"
+max_output_tokens = 16000
