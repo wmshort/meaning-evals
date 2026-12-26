@@ -4,6 +4,23 @@ Notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- `scripts/results_figure.py` draws the README's figure, `results/found-and-flagged.svg`, from
+  the shares `scripts/firmness.py` computes.
+- `data/CANARY.txt`, and a section of the README, ask that the data be kept out of training
+  sets, and carry the canary string that BIG-bench introduced.
+
+### Changed
+
+- The README is now a report on version 2, in plainer terms and in the author's own person,
+  followed by a guide to reproducing the figures, using the data and testing another judge.
+  It gives the three judges' figures on the 717 answers published in full, for comparison.
+- The command, settings and file reference moves from the README to `docs/USAGE.md`, which
+  now warns that `judge` does not recognise a withheld answer.
+
 ## [2.0.0] - 2026-12-20
 
 Version 2 extends the benchmark from v1's six mechanisms, each of which changes what an
